@@ -569,3 +569,60 @@ async fn authorization_response_ids_must_match_requests() {
         Err(TreetopError::InvalidResponse(message)) if message.contains("correlation ID")
     ));
 }
+
+#[rstest::rstest]
+#[case("hash")]
+#[case("loaded_at")]
+#[tokio::test]
+async fn matching_blank_versions_are_rejected(#[case] field: &str) {
+    let server = MockServer::start().await;
+    let client = Client::builder(server.uri()).build().unwrap();
+    let mut response = brief_response();
+    response["version"][field] = json!("");
+    response["results"][0]["result"]["version"][field] = json!("");
+    Mock::given(method("POST"))
+        .and(path("/api/v1/authorize"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+        .mount(&server)
+        .await;
+    assert!(matches!(
+        client.is_allowed(sample_request()).await,
+        Err(TreetopError::InvalidResponse(_))
+    ));
+}
+
+#[tokio::test]
+async fn detailed_allow_requires_each_cedar_id() {
+    let server = MockServer::start().await;
+    let client = Client::builder(server.uri()).build().unwrap();
+    let mut response = brief_response();
+    response["results"][0]["result"]
+        .as_object_mut()
+        .unwrap()
+        .remove("policy_id");
+    response["results"][0]["result"]["policy"] = json!([
+        {"literal":"permit(principal, action, resource);","json":{},"cedar_id":"policy0"},
+        {"literal":"permit(principal, action, resource);","json":{},"cedar_id":" "}
+    ]);
+    Mock::given(method("POST"))
+        .and(path("/api/v1/authorize"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+        .mount(&server)
+        .await;
+    let batch = AuthorizeRequest::single(sample_request());
+    assert!(matches!(
+        client.authorization(&batch).detailed().send().await,
+        Err(TreetopError::InvalidResponse(_))
+    ));
+}
+
+#[test]
+fn brief_allow_rejects_blank_policy_id() {
+    let mut response = brief_response();
+    response["results"][0]["result"]["policy_id"] = json!(" ");
+    let batch: treetop_client::AuthorizeBriefResponse = serde_json::from_value(response).unwrap();
+    assert!(matches!(
+        batch.validate(1),
+        Err(TreetopError::InvalidResponse(_))
+    ));
+}
