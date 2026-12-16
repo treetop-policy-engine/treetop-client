@@ -1,5 +1,12 @@
 # Migration guide
 
+## Rust client 0.2.2 with REST 0.4.0
+
+Update to `treetop-client = "0.2.2"` with Rust 1.93.1 or later. The API is
+unchanged. The live tests require the REST 0.4.0 release image with Core 0.4.1
+and Cedar 4.15.0. Rebuild and re-sign archives with Bundle CLI 0.5.0 before
+upgrading the server.
+
 ## Rust client 0.2.1 with REST 0.3.0
 
 Use Rust 1.93.1 or later. The live suite checks REST 0.3.0, Core 0.4.0,
