@@ -432,6 +432,9 @@ Response from `POST /api/v1/authorize?detail=full`:
 The `policy` array contains the full Cedar DSL (`literal`) and JSON representation
 of each matching policy. The `annotation_id` is the policy's `@id` annotation if
 present; otherwise `null`. The `cedar_id` is the engine-assigned identifier.
+Every detailed permit must carry a nonblank Cedar ID. Brief Allow results require
+a nonblank policy ID. A blank version hash or load timestamp invalidates the
+batch even if all result versions match.
 
 ### SchemaDownload
 

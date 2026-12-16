@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Reject authorization responses with blank version hashes or timestamps,
+  blank brief Allow policy IDs, or a blank Cedar ID in any detailed permit.
+  Return `TreetopError::InvalidResponse` even if all versions match. Send
+  complete metadata from custom servers and fixtures.
+
 ## [0.2.2] - 2026-12-16
 
 ### Changed

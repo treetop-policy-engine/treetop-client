@@ -120,7 +120,7 @@ impl ValidateDecision for AuthorizeDecisionBrief {
 
     fn validate(&self) -> std::result::Result<(), &'static str> {
         match self.decision {
-            DecisionBrief::Allow if self.policy_id.is_empty() => {
+            DecisionBrief::Allow if self.policy_id.trim().is_empty() => {
                 Err("an Allow decision has no matching policy ID")
             }
             DecisionBrief::Deny if !self.policy_id.is_empty() => {
@@ -141,6 +141,9 @@ impl ValidateDecision for AuthorizeDecisionDetailed {
             DecisionBrief::Allow if self.policy.is_empty() => {
                 Err("an Allow decision has no matching policies")
             }
+            DecisionBrief::Allow if self.policy.iter().any(|p| p.cedar_id.trim().is_empty()) => {
+                Err("an Allow decision contains a permit without a Cedar ID")
+            }
             DecisionBrief::Deny if !self.policy.is_empty() => {
                 Err("a Deny decision contains matching policies")
             }
@@ -153,6 +156,11 @@ fn validate_response<T>(response: &AuthorizeResponse<T>, expected_results: usize
 where
     T: ValidateDecision,
 {
+    if response.version.hash.trim().is_empty() || response.version.loaded_at.trim().is_empty() {
+        return Err(TreetopError::InvalidResponse(
+            "authorize returned an incomplete policy version".into(),
+        ));
+    }
     if response.results.len() != expected_results {
         return Err(TreetopError::InvalidResponse(format!(
             "authorize returned {} results for {expected_results} requests",
@@ -224,7 +232,7 @@ impl AuthorizeResponse<AuthorizeDecisionBrief> {
     /// Validates structural integrity against the number of submitted requests.
     ///
     /// This checks result count, declared success/failure counts, batch order, decision
-    /// consistency, and per-result policy versions.
+    /// consistency, nonblank permit IDs, and complete, matching policy versions.
     pub fn validate(&self, expected_results: usize) -> Result<()> {
         validate_response(self, expected_results)
     }
@@ -238,7 +246,7 @@ impl AuthorizeResponse<AuthorizeDecisionDetailed> {
     /// Validates structural integrity against the number of submitted requests.
     ///
     /// This checks result count, declared success/failure counts, batch order, decision
-    /// consistency, and per-result policy versions.
+    /// consistency, nonblank permit IDs, and complete, matching policy versions.
     pub fn validate(&self, expected_results: usize) -> Result<()> {
         validate_response(self, expected_results)
     }
