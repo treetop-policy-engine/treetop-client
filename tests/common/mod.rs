@@ -19,7 +19,7 @@ use treetop_client::{
 // Container image
 // ==========================================================================
 
-const DEFAULT_IMAGE: &str = "ghcr.io/treetop-policy-engine/treetop-rest@sha256:69d8cde73510f0219a0359f5baa5cf049f98b8eab87148540e72ac385725c772";
+const DEFAULT_IMAGE: &str = "ghcr.io/treetop-policy-engine/treetop-rest@sha256:108f8628ea56de9f37ccc740251af358fcc4b4d32f55898630d83380fdff8f17";
 const IMAGE_ENV: &str = "TREETOP_TEST_IMAGE";
 const CONTAINER_PREFIX: &str = "treetop-test-";
 const TEST_LABEL_KEY: &str = "treetop-client.test";

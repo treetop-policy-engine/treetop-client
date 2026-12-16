@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Refresh Serde, serde_json, ipnet, Tokio and rstest, update the library and
   fuzz lockfiles, and pin the current toolchain, installer and cargo-deny actions.
+- Verify the current REST 0.4.0 image with Core 0.4.1 and Cedar 4.15.0.
 
 ## [0.2.1] - 2026-11-25
 
