@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Refresh Serde, serde_json, ipnet, Tokio and rstest, update the library and
+  fuzz lockfiles, and pin the current toolchain, installer and cargo-deny actions.
+
 ## [0.2.1] - 2026-11-25
 
 ### Changed
