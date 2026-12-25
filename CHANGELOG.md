@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Parse `CedarIpAddr` and `MetadataSource` with `str::parse` using the same
+  validated constructors as `TryFrom`.
+
 ### Security
 
 - **Breaking change.** Reject padded, non-ASCII and control-containing
