@@ -71,8 +71,8 @@ pub enum ValidationError {
         value: String,
     },
 
-    /// An upload token is empty or cannot be represented as an HTTP header value.
-    #[error("upload token must be non-empty and contain only valid HTTP header characters")]
+    /// An upload token is empty, padded, or contains bytes outside printable ASCII.
+    #[error("upload token must be nonempty printable ASCII without surrounding whitespace")]
     InvalidUploadToken,
 
     /// Request context contains more keys than the selected server limit.
@@ -295,6 +295,14 @@ impl TryFrom<String> for CedarIpAddr {
     }
 }
 
+impl std::str::FromStr for CedarIpAddr {
+    type Err = ValidationError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::new(value)
+    }
+}
+
 impl TryFrom<&str> for CedarIpAddr {
     type Error = ValidationError;
 
@@ -391,7 +399,9 @@ mod tests {
     fn ip_address_accepts_addresses_and_networks() {
         for valid in ["192.0.2.1", "10.0.0.0/8", "2001:db8::1", "2001:db8::/32"] {
             assert!(CedarIpAddr::new(valid).is_ok());
+            assert!(valid.parse::<CedarIpAddr>().is_ok());
         }
         assert!(CedarIpAddr::new("999.0.0.1").is_err());
+        assert!("999.0.0.1".parse::<CedarIpAddr>().is_err());
     }
 }

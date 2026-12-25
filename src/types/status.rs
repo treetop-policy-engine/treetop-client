@@ -72,6 +72,14 @@ impl TryFrom<String> for MetadataSource {
     }
 }
 
+impl std::str::FromStr for MetadataSource {
+    type Err = TreetopError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        Self::try_new(value)
+    }
+}
+
 impl TryFrom<&str> for MetadataSource {
     type Error = TreetopError;
 
@@ -303,6 +311,7 @@ mod tests {
         .unwrap();
 
         assert_eq!(source.as_str(), "https://example.com/policies.cedar");
+        assert_eq!(source.as_str().parse::<MetadataSource>().unwrap(), source);
         assert_eq!(
             serde_json::to_value(source).unwrap(),
             serde_json::json!({ "url": "https://example.com/policies.cedar" })
@@ -311,6 +320,7 @@ mod tests {
 
     #[test]
     fn metadata_source_rejects_invalid_urls() {
+        assert!("not a URL".parse::<MetadataSource>().is_err());
         let error = serde_json::from_value::<MetadataSource>(serde_json::json!({
             "url": "not a URL"
         }))
