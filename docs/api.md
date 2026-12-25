@@ -73,6 +73,9 @@ Successful operational-probe bodies are drained and bounded; `/livez` and `/read
 also require valid UTF-8. Configure the request and successful-response limits with
 `ClientBuilder::max_request_bytes()` and `ClientBuilder::max_response_bytes()`.
 
+Upload tokens must contain nonempty printable ASCII without leading or
+trailing whitespace. The client rejects invalid tokens before sending a request.
+
 ## Type reference
 
 ### Principal

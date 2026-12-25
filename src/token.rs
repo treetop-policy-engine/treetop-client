@@ -17,7 +17,8 @@ pub struct UploadToken(SecretString);
 impl UploadToken {
     /// Creates a validated upload token from a string value.
     ///
-    /// Empty values and values that cannot be represented as an HTTP header are rejected.
+    /// Use nonempty printable ASCII with no surrounding whitespace. This keeps
+    /// the bytes used for error redaction identical to the HTTP field value.
     pub fn new(token: impl Into<String>) -> Result<Self, ValidationError> {
         let token = Self(token.into().into());
         token.validate()?;
@@ -27,7 +28,10 @@ impl UploadToken {
     /// Validates that this token is non-empty and safe to place in an HTTP header.
     pub fn validate(&self) -> Result<(), ValidationError> {
         let value = self.expose();
-        if value.is_empty() || reqwest::header::HeaderValue::from_str(value).is_err() {
+        if value.is_empty()
+            || value.trim() != value
+            || !value.bytes().all(|byte| (b' '..=b'~').contains(&byte))
+        {
             Err(ValidationError::InvalidUploadToken)
         } else {
             Ok(())
@@ -79,8 +83,23 @@ mod tests {
 
     #[test]
     fn try_new_rejects_invalid_header_values() {
-        assert!(UploadToken::new("").is_err());
-        assert!(UploadToken::new("bad\nheader").is_err());
+        for value in [
+            "",
+            " ",
+            " token",
+            "token ",
+            "a\tb",
+            "bad\nheader",
+            "a\u{7f}",
+            "café",
+        ] {
+            assert!(matches!(
+                UploadToken::new(value),
+                Err(ValidationError::InvalidUploadToken)
+            ));
+        }
+        let valid = UploadToken::new("internal space").unwrap();
+        assert_eq!(valid.header_value(), "internal space");
     }
 
     #[test]

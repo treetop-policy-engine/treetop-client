@@ -71,8 +71,8 @@ pub enum ValidationError {
         value: String,
     },
 
-    /// An upload token is empty or cannot be represented as an HTTP header value.
-    #[error("upload token must be non-empty and contain only valid HTTP header characters")]
+    /// An upload token is empty, padded, or contains bytes outside printable ASCII.
+    #[error("upload token must be nonempty printable ASCII without surrounding whitespace")]
     InvalidUploadToken,
 
     /// Request context contains more keys than the selected server limit.
