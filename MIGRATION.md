@@ -1,5 +1,11 @@
 # Migration guide
 
+## Unreleased authorization result validation
+
+Omit `error` on successful authorization items and `result` on failed ones.
+Remove null placeholders from custom servers, proxies and test fixtures.
+Treat `TreetopError::Deserialization` as a failure to authorize.
+
 ## Unreleased upload token validation
 
 Supply the exact nonempty printable ASCII token issued by the server.

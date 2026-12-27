@@ -1,6 +1,6 @@
 //! Authorization response types.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de};
 
 use crate::error::{Result, TreetopError};
 
@@ -56,12 +56,15 @@ pub struct AuthorizeDecisionDetailed {
 
 /// The outcome of a single request within a batch -- either success or failure.
 ///
+/// Deserialization rejects conflicting, missing or null payloads. A successful
+/// item must omit `error` and a failed item must omit `result`.
+///
 /// Uses a tagged enum representation:
 /// ```json
 /// { "status": "success", "result": { ... } }
 /// { "status": "failed", "error": "message" }
 /// ```
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(tag = "status", rename_all = "lowercase")]
 pub enum BatchResult<T> {
     /// The request was successfully evaluated.
@@ -79,7 +82,7 @@ pub enum BatchResult<T> {
 }
 
 /// A single result from a batch authorization, tagged with its position and optional client ID.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct IndexedResult<T> {
     /// The zero-based index of this result in the original request batch.
     pub index: usize,
@@ -89,6 +92,70 @@ pub struct IndexedResult<T> {
     /// The evaluation outcome (success with data, or failure with error message).
     #[serde(flatten)]
     pub result: BatchResult<T>,
+}
+
+// Read the flattened item directly. Flattening a tagged enum on input would
+// buffer each decision and silently discard the other variant's payload.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum WireStatus {
+    Success,
+    Failed,
+}
+
+#[derive(Deserialize)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
+struct WireResult<T> {
+    index: Option<usize>,
+    id: Option<String>,
+    status: WireStatus,
+    #[serde(default, deserialize_with = "present_payload")]
+    result: Option<T>,
+    #[serde(default, deserialize_with = "present_payload")]
+    error: Option<String>,
+}
+
+// Only an omitted key may produce None.
+fn present_payload<'de, T, D>(deserializer: D) -> std::result::Result<Option<T>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Option::<T>::deserialize(deserializer)?
+        .map(Some)
+        .ok_or_else(|| de::Error::custom("batch payload must not be null"))
+}
+
+impl<T> WireResult<T> {
+    fn into_outcome<E: de::Error>(self) -> std::result::Result<BatchResult<T>, E> {
+        match (self.status, self.result, self.error) {
+            (WireStatus::Success, Some(data), None) => Ok(BatchResult::Success { data }),
+            (WireStatus::Failed, None, Some(message)) => Ok(BatchResult::Failed { message }),
+            _ => Err(E::custom(
+                "expected only result on success or only error on failure",
+            )),
+        }
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for BatchResult<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        WireResult::deserialize(deserializer)?.into_outcome()
+    }
+}
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for IndexedResult<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        let mut wire = WireResult::deserialize(deserializer)?;
+        let index = wire
+            .index
+            .ok_or_else(|| de::Error::missing_field("index"))?;
+        Ok(Self {
+            index,
+            id: wire.id.take(),
+            result: wire.into_outcome()?,
+        })
+    }
 }
 
 /// The full response from a batch authorization request.
@@ -318,6 +385,29 @@ pub type AuthorizeDetailedResponse = AuthorizeResponse<AuthorizeDecisionDetailed
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rstest::rstest;
+
+    #[rstest]
+    #[case(r#"{"index":0,"status":"success","result":1,"error":"bad"}"#)]
+    #[case(r#"{"index":0,"status":"success","result":1,"error":null}"#)]
+    #[case(r#"{"index":0,"status":"failed","result":1,"error":"bad"}"#)]
+    #[case(r#"{"index":0,"status":"failed","result":null,"error":"bad"}"#)]
+    #[case(r#"{"index":0,"status":"success","result":null}"#)]
+    #[case(r#"{"index":0,"status":"failed","error":null}"#)]
+    #[case(r#"{"index":0,"status":"success","result":1,"result":2}"#)]
+    #[case(r#"{"index":0,"status":"failed","error":"a","error":"b"}"#)]
+    fn rejects_invalid_result_payloads(#[case] json: &str) {
+        assert!(serde_json::from_str::<BatchResult<u8>>(json).is_err());
+        assert!(serde_json::from_str::<IndexedResult<u8>>(json).is_err());
+    }
+
+    #[test]
+    fn indexed_result_requires_index_but_bare_outcome_does_not() {
+        let json = r#"{"result":1,"status":"success"}"#;
+        assert!(serde_json::from_str::<IndexedResult<u8>>(json).is_err());
+        let result: BatchResult<u8> = serde_json::from_str(json).unwrap();
+        assert_eq!(result, BatchResult::Success { data: 1 });
+    }
 
     #[test]
     fn brief_response_deserialization() {

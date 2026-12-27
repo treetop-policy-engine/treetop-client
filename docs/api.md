@@ -383,6 +383,9 @@ Each result is tagged with `"status": "success"` or `"status": "failed"`:
   and `version`.
 - **Failed**: contains an `error` string describing the evaluation failure.
 
+Omit `error` on success and `result` on failure. A missing, conflicting or
+null payload causes `TreetopError::Deserialization` for the entire response.
+
 The `id` field is only present if the corresponding request had one. The client verifies that
 results remain in request order and that each index and correlation ID matches its request. It also
 checks declared counts, policy versions, and that allowed decisions have matching permit policies
