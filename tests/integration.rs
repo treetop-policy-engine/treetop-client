@@ -489,6 +489,27 @@ async fn is_allowed_returns_expected_decision(
 }
 
 #[tokio::test]
+async fn is_allowed_rejects_success_with_an_error() {
+    let (server, client) = setup().await;
+    let mut response = brief_response("Allow", "p");
+    response["results"][0]["error"] = json!("evaluation failed");
+    Mock::given(method("POST"))
+        .and(path("/api/v1/authorize"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(response))
+        .mount(&server)
+        .await;
+
+    let result = client
+        .is_allowed(Request::new(
+            User::new("alice").unwrap(),
+            Action::new("view").unwrap(),
+            Resource::new("Doc", "1").unwrap(),
+        ))
+        .await;
+    assert!(matches!(result, Err(TreetopError::Deserialization(_))));
+}
+
+#[tokio::test]
 async fn is_allowed_returns_error_on_failed_result() {
     let (server, client) = setup().await;
     Mock::given(method("POST"))

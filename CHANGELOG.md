@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Breaking change.** Reject contradictory and null authorization payloads
+  during deserialization. Send `result` only on success and `error` only on
+  failure. The decoder reads the flattened item without buffering a second
+  copy of the decision.
 - **Breaking change.** Reject padded, non-ASCII and control-containing
   upload tokens before transport. Pass the server-issued token exactly,
   without surrounding whitespace. Internal ASCII spaces remain valid.
